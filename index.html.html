@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مقلة الطاهرة | نظام إدارة الفروع والمخازن (عرض تجريبي)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  fontFamily: { cairo: ['Cairo', 'Tahoma', 'sans-serif'] },
+  colors: { walnut: '#3A2619', roast: '#7A4A2A', saffron: '#D9962B', pista: '#3F6B3A', brick: '#B03A2E', shell: '#F1EFE6', husk: '#E4DFD0' }
+}}};
+</script>
+<style>
+  body { font-family: 'Cairo', Tahoma, sans-serif; background: #F1EFE6; color: #2B1D14; }
+  .field { width: 100%; border: 1.5px solid #D6CFBB; background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 15px; }
+  .field:focus { outline: none; border-color: #D9962B; box-shadow: 0 0 0 3px rgba(217,150,43,.25); }
+  .lbl { display: block; font-size: 13px; font-weight: 700; color: #5B4636; margin-bottom: 4px; }
+  .seg { flex: 1; padding: 10px 6px; border-radius: 10px; font-weight: 700; font-size: 14px; border: 1.5px solid #D6CFBB; background: #fff; transition: all .15s; }
+  .seg.on { background: #3A2619; color: #fff; border-color: #3A2619; }
+  .tab { padding: 12px 18px; font-weight: 800; font-size: 15px; border-bottom: 4px solid transparent; color: #E9D9C4; }
+  .tab.on { color: #fff; border-color: #D9962B; }
+  .num { font-variant-numeric: tabular-nums; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translate(-50%, 30px); opacity: 0; transition: all .25s; z-index: 60; }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  :focus-visible { outline: 3px solid #D9962B; outline-offset: 2px; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- شريط التنبيه -->
+<div class="bg-saffron text-walnut text-center text-sm font-bold px-3 py-2">
+  عرض تجريبي ببيانات وهمية لـ «مقلة الطاهرة» — أي تعديل أو حذف هنا لا يُحفظ وبيرجع للأصل بمجرد تحديث الصفحة.
+</div>
+
+<!-- الهيدر -->
+<header class="bg-walnut text-white sticky top-0 z-30 shadow-md">
+  <div class="max-w-6xl mx-auto px-4 pt-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-full bg-saffron text-walnut grid place-items-center text-xl font-extrabold">م</div>
+      <div>
+        <h1 class="text-lg font-extrabold leading-tight">مقلة الطاهرة</h1>
+        <p class="text-xs text-husk">لب • تسالي • مكسرات • سوبر ماركت</p>
+      </div>
+    </div>
+    <button id="resetBtn" class="text-xs font-bold border border-husk/50 rounded-lg px-3 py-2 hover:bg-white/10">إعادة ضبط الديمو</button>
+  </div>
+  <nav class="max-w-6xl mx-auto px-2 flex">
+    <button class="tab on" data-tab="entry">إضافة حركة / فاتورة</button>
+    <button class="tab" data-tab="stmt">كشف حساب الطرف</button>
+  </nav>
+</header>
+
+<main class="max-w-6xl mx-auto p-4 pb-24">
+
+<!-- ================= الشاشة 1: إضافة حركة ================= -->
+<section id="tab-entry" class="grid lg:grid-cols-5 gap-5">
+  <div class="lg:col-span-3 bg-white rounded-2xl p-5 shadow-sm border border-husk">
+    <h2 class="text-xl font-extrabold mb-4">تسجيل حركة جديدة</h2>
+
+    <div class="grid sm:grid-cols-2 gap-3 mb-4">
+      <div>
+        <label class="lbl" for="fParty">الطرف</label>
+        <select id="fParty" class="field"><option>شركة النور لتجارة المحاصيل والمكسرات</option></select>
+      </div>
+      <div>
+        <label class="lbl" for="fBranch">الفرع / المخزن</label>
+        <select id="fBranch" class="field"></select>
+      </div>
+    </div>
+
+    <label class="lbl">نوع الحركة</label>
+    <div class="flex gap-2 mb-4" id="typeSeg">
+      <button class="seg on" data-type="purchase">فاتورة شراء</button>
+      <button class="seg" data-type="payment">دفعة / تحويل</button>
+      <button class="seg" data-type="dispatch">صرف بضاعة</button>
+    </div>
+
+    <div class="mb-3">
+      <label class="lbl" for="fDate">التاريخ</label>
+      <input id="fDate" type="date" class="field">
+    </div>
+
+    <!-- حقول فاتورة الشراء + الصرف -->
+    <div id="boxItem" class="grid sm:grid-cols-3 gap-3 mb-3">
+      <div class="sm:col-span-3">
+        <label class="lbl" for="fItem">الصنف</label>
+        <select id="fItem" class="field"></select>
+      </div>
+      <div>
+        <label class="lbl" for="fQty">الكمية <span id="unitTxt" class="text-roast"></span></label>
+        <input id="fQty" type="number" min="0" step="any" inputmode="decimal" class="field num" placeholder="0">
+      </div>
+      <div class="sm:col-span-2">
+        <label class="lbl" for="fPrice">سعر الوحدة (ج.م)</label>
+        <input id="fPrice" type="number" min="0" step="any" inputmode="decimal" class="field num" placeholder="0">
+      </div>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-3 mb-3">
+      <div id="boxTotal">
+        <label class="lbl" for="fTotal" id="totalLbl">إجمالي الفاتورة (ج.م)</label>
+        <input id="fTotal" type="number" min="0" step="any" inputmode="decimal" class="field num" placeholder="0">
+      </div>
+      <div id="boxPaid">
+        <label class="lbl" for="fPaid">المدفوع وقتها (ج.م)</label>
+        <input id="fPaid" type="number" min="0" step="any" inputmode="decimal" class="field num" placeholder="0">
+      </div>
+      <div id="boxMethod" class="hidden">
+        <label class="lbl" for="fMethod">طريقة الدفع</label>
+        <select id="fMethod" class="field"><option>نقدي</option><option>تحويل بنكي</option><option>فودافون كاش</option><option>إنستاباي</option></select>
+      </div>
+    </div>
+
+    <div id="remainBox" class="rounded-xl bg-shell border border-husk px-4 py-3 mb-3 flex justify-between items-center">
+      <span class="font-bold text-sm">المتبقي على الفاتورة</span>
+      <span id="remainVal" class="font-extrabold text-lg num">0 ج.م</span>
+    </div>
+
+    <div class="mb-4">
+      <label class="lbl" for="fNote">ملاحظات (اختياري)</label>
+      <input id="fNote" type="text" class="field" placeholder="مثال: فاتورة رقم 1042">
+    </div>
+
+    <p id="formErr" class="hidden text-brick font-bold text-sm mb-3"></p>
+    <button id="saveBtn" class="w-full bg-pista hover:bg-green-800 text-white font-extrabold text-lg rounded-xl py-3 transition">حفظ الحركة</button>
+  </div>
+
+  <!-- المعاينة الفورية -->
+  <aside class="lg:col-span-2 space-y-4">
+    <div class="bg-walnut text-white rounded-2xl p-5 shadow-sm">
+      <h3 class="font-extrabold mb-3">معاينة فورية قبل الحفظ</h3>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between"><span class="text-husk">رصيد الطرف الحالي</span><span id="pvBefore" class="font-bold num"></span></div>
+        <div class="flex justify-between"><span class="text-husk">أثر هذه الحركة</span><span id="pvDelta" class="font-bold num"></span></div>
+        <div class="border-t border-white/20 pt-3 flex justify-between items-center"><span class="font-bold">الرصيد بعد الحفظ</span><span id="pvAfter" class="font-extrabold text-xl num"></span></div>
+        <div id="pvAfterTxt" class="text-xs text-saffron font-bold text-left"></div>
+      </div>
+      <div class="mt-4 rounded-xl bg-white/10 p-3 text-sm" id="pvStock"></div>
+    </div>
+
+    <div class="bg-white rounded-2xl p-5 shadow-sm border border-husk">
+      <h3 class="font-extrabold mb-3">مخزون: <span id="stockBranchName" class="text-roast"></span></h3>
+      <div id="stockList" class="divide-y divide-husk text-sm"></div>
+    </div>
+  </aside>
+</section>
+
+<!-- ================= الشاشة 2: كشف الحساب ================= -->
+<section id="tab-stmt" class="hidden">
+  <div class="mb-4">
+    <h2 class="text-xl font-extrabold">شركة النور لتجارة المحاصيل والمكسرات</h2>
+    <p class="text-sm text-roast">مورد وعميل مشترك — «له» = مستحق للشركة عندنا، «عليه» = مستحق لنا عندها</p>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+    <div class="bg-white rounded-2xl p-4 border-r-8 border-pista shadow-sm">
+      <p class="text-sm font-bold text-roast">إجمالي له</p>
+      <p id="sumLe" class="text-2xl font-extrabold text-pista num"></p>
+    </div>
+    <div class="bg-white rounded-2xl p-4 border-r-8 border-brick shadow-sm">
+      <p class="text-sm font-bold text-roast">إجمالي عليه</p>
+      <p id="sumAleh" class="text-2xl font-extrabold text-brick num"></p>
+    </div>
+    <div class="bg-walnut rounded-2xl p-4 border-r-8 border-saffron shadow-sm text-white">
+      <p class="text-sm font-bold text-husk">الصافي النهائي</p>
+      <p id="sumNet" class="text-2xl font-extrabold num"></p>
+      <p id="sumNetTxt" class="text-xs font-bold text-saffron"></p>
+    </div>
+  </div>
+
+  <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+    <h3 class="font-extrabold">الحركات التفصيلية</h3>
+    <span class="text-xs bg-saffron/20 text-walnut font-bold rounded-full px-3 py-1">صلاحية المدير الرئيسي: تعديل وحذف الحركات</span>
+  </div>
+
+  <div id="txDesktop" class="hidden md:block bg-white rounded-2xl border border-husk overflow-hidden shadow-sm"></div>
+  <div id="txMobile" class="md:hidden space-y-3"></div>
+</section>
+</main>
+
+<!-- نافذة التعديل -->
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/50 p-4 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-lg mx-auto mt-6 p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h3 id="mTitle" class="text-lg font-extrabold mb-4">تعديل الحركة</h3>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl" for="eDate">التاريخ</label><input id="eDate" type="date" class="field"></div>
+      <div><label class="lbl" for="eBranch">الفرع</label><select id="eBranch" class="field"></select></div>
+      <div class="col-span-2"><label class="lbl" for="eReason">السبب / البيان</label><input id="eReason" type="text" class="field"></div>
+      <div id="eQtyBox"><label class="lbl" for="eQty">الكمية</label><input id="eQty" type="number" step="any" class="field num"></div>
+      <div></div>
+      <div><label class="lbl" for="eLe">له (ج.م)</label><input id="eLe" type="number" step="any" min="0" class="field num"></div>
+      <div><label class="lbl" for="eAleh">عليه (ج.م)</label><input id="eAleh" type="number" step="any" min="0" class="field num"></div>
+    </div>
+    <div class="flex gap-2 mt-5">
+      <button id="eSave" class="flex-1 bg-pista text-white font-extrabold rounded-xl py-3">حفظ التعديل</button>
+      <button id="eCancel" class="flex-1 bg-husk font-bold rounded-xl py-3">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast bg-walnut text-white font-bold rounded-xl px-5 py-3 shadow-lg" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ج.م'; };
+  var fmtN = function (n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+
+  var BRANCHES = ['الفرع الرئيسي', 'فرع طنطا', 'فرع المحلة'];
+  var ITEMS = [
+    { id: 'p', name: 'سوداني محمص', unit: 'طن', price: 42000 },
+    { id: 'l', name: 'لب سوبر', unit: 'طن', price: 95000 },
+    { id: 'k', name: 'كاجو محمص', unit: 'طن', price: 380000 },
+    { id: 't', name: 'تسالي سوبر ماركت (كراتين)', unit: 'كرتونة', price: 450 }
+  ];
+  var TYPE_LBL = { open: 'رصيد سابق', purchase: 'فاتورة شراء', payment: 'دفعة', dispatch: 'صرف بضاعة' };
+  var TYPE_CLR = { open: 'bg-husk text-walnut', purchase: 'bg-green-100 text-pista', payment: 'bg-amber-100 text-amber-800', dispatch: 'bg-red-100 text-brick' };
+
+  function seed() {
+    return [
+      { id: 1, date: '2026-10-01', branch: 0, type: 'open', reason: 'رصيد سابق مُرحَّل', item: null, qty: 0, le: 60000, aleh: 0 },
+      { id: 2, date: '2026-10-12', branch: 0, type: 'purchase', reason: 'شراء سوداني محمص — فاتورة 1042', item: 'p', qty: 8, le: 336000, aleh: 200000 },
+      { id: 3, date: '2026-10-20', branch: 1, type: 'payment', reason: 'دفعة تحويل بنكي', item: null, qty: 0, le: 0, aleh: 30000 },
+      { id: 4, date: '2026-11-02', branch: 0, type: 'dispatch', reason: 'صرف لب سوبر للشركة', item: 'l', qty: -1.5, le: 0, aleh: 142500 },
+      { id: 5, date: '2026-11-18', branch: 0, type: 'purchase', reason: 'شراء تسالي سوبر ماركت — فاتورة 1077', item: 't', qty: 200, le: 90000, aleh: 40000 }
+    ];
+  }
+  // المخزون المستهدف بعد الحركات للفرع الرئيسي + أرصدة الفروع الأخرى
+  var TARGET = [ { p: 50, l: 20, k: 5, t: 1200 }, { p: 12, l: 6, k: 1.5, t: 300 }, { p: 8, l: 4, k: 0.8, t: 150 } ];
+
+  var txs, base, nextId, curType = 'purchase', editId = null;
+
+  function init() {
+    txs = seed(); nextId = 10;
+    base = TARGET.map(function (o) { return Object.assign({}, o); });
+    txs.forEach(function (t) { if (t.item) base[t.branch][t.item] -= t.qty; });
+  }
+  function stockOf(b, item, list) {
+    var s = base[b][item];
+    (list || txs).forEach(function (t) { if (t.item === item && t.branch === b) s += t.qty; });
+    return Math.round(s * 1000) / 1000;
+  }
+  function totals(list) {
+    var le = 0, al = 0;
+    (list || txs).forEach(function (t) { le += t.le; al += t.aleh; });
+    return { le: le, aleh: al, net: le - al };
+  }
+  function netTxt(n) { return n > 0 ? 'مستحق له عندنا' : n < 0 ? 'مستحق لنا عنده' : 'الحساب متزن'; }
+  function itemById(id) { return ITEMS.filter(function (i) { return i.id === id; })[0]; }
+
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  /* ---------- التبويبات ---------- */
+  document.querySelectorAll('.tab').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      $('tab-entry').classList.toggle('hidden', b.dataset.tab !== 'entry');
+      $('tab-stmt').classList.toggle('hidden', b.dataset.tab !== 'stmt');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  /* ---------- النموذج ---------- */
+  function fillSelects() {
+    var bo = BRANCHES.map(function (b, i) { return '<option value="' + i + '">' + b + '</option>'; }).join('');
+    $('fBranch').innerHTML = bo; $('eBranch').innerHTML = bo;
+    $('fItem').innerHTML = ITEMS.map(function (i) { return '<option value="' + i.id + '">' + i.name + '</option>'; }).join('');
+  }
+  function setType(t) {
+    curType = t;
+    document.querySelectorAll('#typeSeg .seg').forEach(function (s) { s.classList.toggle('on', s.dataset.type === t); });
+    $('boxItem').classList.toggle('hidden', t === 'payment');
+    $('boxPaid').classList.toggle('hidden', t !== 'purchase');
+    $('remainBox').classList.toggle('hidden', t !== 'purchase');
+    $('boxMethod').classList.toggle('hidden', t !== 'payment');
+    $('totalLbl').textContent = t === 'purchase' ? 'إجمالي الفاتورة (ج.م)' : t === 'payment' ? 'مبلغ الدفعة (ج.م)' : 'قيمة البضاعة المصروفة (ج.م)';
+    $('fQty').placeholder = '0';
+    $('formErr').classList.add('hidden');
+    preview();
+  }
+  document.querySelectorAll('#typeSeg .seg').forEach(function (s) { s.addEventListener('click', function () { setType(s.dataset.type); }); });
+
+  function syncPrice() {
+    var it = itemById($('fItem').value);
+    $('unitTxt').textContent = '(' + it.unit + ')';
+    $('fPrice').value = it.price;
+  }
+  function autoTotal() {
+    var q = parseFloat($('fQty').value), p = parseFloat($('fPrice').value);
+    if (q > 0 && p > 0 && curType !== 'payment') $('fTotal').value = Math.round(q * p * 100) / 100;
+  }
+  $('fItem').addEventListener('change', function () { syncPrice(); autoTotal(); preview(); });
+  ['fQty', 'fPrice'].forEach(function (id) { $(id).addEventListener('input', function () { autoTotal(); preview(); }); });
+  ['fTotal', 'fPaid', 'fBranch'].forEach(function (id) { $(id).addEventListener('input', preview); $(id).addEventListener('change', preview); });
+
+  function readForm() {
+    var total = parseFloat($('fTotal').value) || 0;
+    var paid = parseFloat($('fPaid').value) || 0;
+    var qty = parseFloat($('fQty').value) || 0;
+    var b = parseInt($('fBranch').value, 10), item = $('fItem').value;
+    var le = 0, aleh = 0, dq = 0, usesItem = curType !== 'payment';
+    if (curType === 'purchase') { le = total; aleh = paid; dq = qty; }
+    if (curType === 'payment') { aleh = total; }
+    if (curType === 'dispatch') { aleh = total; dq = -qty; }
+    return { total: total, paid: paid, qty: qty, b: b, item: usesItem ? item : null, le: le, aleh: aleh, dq: usesItem ? dq : 0 };
+  }
+
+  function preview() {
+    var f = readForm(), cur = totals(), delta = f.le - f.aleh, after = cur.net + delta;
+    $('pvBefore').textContent = fmt(Math.abs(cur.net)) + ' ' + (cur.net >= 0 ? 'له' : 'عليه');
+    $('pvDelta').textContent = (delta === 0 ? '0' : (delta > 0 ? '+' : '−') + fmtN(Math.abs(delta))) + ' ج.م';
+    $('pvAfter').textContent = fmt(Math.abs(after)) + ' ' + (after >= 0 ? 'له' : 'عليه');
+    $('pvAfter').className = 'font-extrabold text-xl num ' + (after >= 0 ? 'text-green-300' : 'text-red-300');
+    $('pvAfterTxt').textContent = netTxt(after);
+    var rem = f.total - f.paid;
+    $('remainVal').textContent = fmt(rem);
+    $('remainVal').className = 'font-extrabold text-lg num ' + (rem < 0 ? 'text-brick' : 'text-walnut');
+
+    var box = $('pvStock');
+    if (f.item) {
+      var it = itemById(f.item), bef = stockOf(f.b, f.item), aft = bef + f.dq;
+      box.innerHTML = '<div class="text-husk mb-1">' + it.name + ' — ' + BRANCHES[f.b] + '</div>' +
+        '<div class="flex justify-between"><span>قبل: <b class="num">' + fmtN(bef) + '</b></span><span>بعد: <b class="num ' + (aft < 0 ? 'text-red-300' : 'text-green-300') + '">' + fmtN(aft) + '</b> ' + it.unit + '</span></div>' +
+        (aft < 0 ? '<div class="text-red-300 font-bold mt-1">الكمية المطلوبة أكبر من المتاح بالمخزن</div>' : '');
+    } else { box.innerHTML = '<span class="text-husk">الدفعات النقدية لا تؤثر على المخزون.</span>'; }
+    renderStock();
+  }
+
+  function renderStock() {
+    var b = parseInt($('fBranch').value, 10) || 0;
+    $('stockBranchName').textContent = BRANCHES[b];
+    $('stockList').innerHTML = ITEMS.map(function (i) {
+      var s = stockOf(b, i.id);
+      return '<div class="py-2 flex justify-between"><span>' + i.name + '</span><b class="num ' + (s < 0 ? 'text-brick' : '') + '">' + fmtN(s) + ' ' + i.unit + '</b></div>';
+    }).join('');
+  }
+
+  function err(m) { var e = $('formErr'); e.textContent = m; e.classList.remove('hidden'); }
+
+  $('saveBtn').addEventListener('click', function () {
+    var f = readForm(), note = $('fNote').value.trim(), date = $('fDate').value;
+    if (!date) return err('اختار تاريخ الحركة.');
+    if (f.total <= 0) return err('اكتب مبلغ أكبر من صفر.');
+    if (curType !== 'payment' && f.qty <= 0) return err('اكتب الكمية.');
+    if (curType === 'purchase' && f.paid > f.total) return err('المدفوع أكبر من إجمالي الفاتورة.');
+    if (curType === 'dispatch' && stockOf(f.b, f.item) + f.dq < 0) return err('الكمية المطلوبة أكبر من المتاح بمخزن ' + BRANCHES[f.b] + '.');
+    var it = f.item ? itemById(f.item) : null, reason;
+    if (curType === 'purchase') reason = 'شراء ' + it.name + (note ? ' — ' + note : '');
+    else if (curType === 'payment') reason = 'دفعة ' + $('fMethod').value + (note ? ' — ' + note : '');
+    else reason = 'صرف ' + it.name + ' للشركة' + (note ? ' — ' + note : '');
+    txs.push({ id: nextId++, date: date, branch: f.b, type: curType, reason: reason, item: f.item, qty: f.dq, le: f.le, aleh: f.aleh });
+    ['fQty', 'fTotal', 'fPaid', 'fNote'].forEach(function (id) { $(id).value = ''; });
+    $('formErr').classList.add('hidden');
+    renderAll(); toast('تم حفظ الحركة — اتحدّث كشف الحساب والمخزون');
+  });
+
+  /* ---------- كشف الحساب ---------- */
+  function renderStmt() {
+    var t = totals();
+    $('sumLe').textContent = fmt(t.le); $('sumAleh').textContent = fmt(t.aleh);
+    $('sumNet').textContent = fmt(Math.abs(t.net)) + ' ' + (t.net >= 0 ? 'له' : 'عليه');
+    $('sumNetTxt').textContent = netTxt(t.net);
+    var rows = txs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id; });
+    var btns = function (id) {
+      return '<button data-edit="' + id + '" class="text-xs font-bold bg-amber-100 text-amber-800 rounded-lg px-3 py-1.5">تعديل</button> ' +
+             '<button data-del="' + id + '" class="text-xs font-bold bg-red-100 text-brick rounded-lg px-3 py-1.5">حذف</button>';
+    };
+    var badge = function (t) { return '<span class="text-xs font-bold rounded-full px-2.5 py-1 ' + TYPE_CLR[t] + '">' + TYPE_LBL[t] + '</span>'; };
+    if (!rows.length) {
+      var empty = '<div class="p-8 text-center text-roast font-bold">مفيش حركات. روح لشاشة «إضافة حركة» وسجّل أول حركة.</div>';
+      $('txDesktop').innerHTML = empty; $('txMobile').innerHTML = empty; return;
+    }
+    $('txDesktop').innerHTML = '<table class="w-full text-sm"><thead class="bg-walnut text-white"><tr>' +
+      ['التاريخ', 'الفرع', 'النوع', 'السبب', 'له', 'عليه', 'إجراءات'].map(function (h) { return '<th class="p-3 text-right font-bold">' + h + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr class="border-t border-husk hover:bg-shell"><td class="p-3 num whitespace-nowrap">' + r.date + '</td><td class="p-3">' + BRANCHES[r.branch] + '</td><td class="p-3">' + badge(r.type) + '</td><td class="p-3">' + r.reason + '</td>' +
+          '<td class="p-3 num font-bold text-pista">' + (r.le ? fmtN(r.le) : '—') + '</td><td class="p-3 num font-bold text-brick">' + (r.aleh ? fmtN(r.aleh) : '—') + '</td><td class="p-3 whitespace-nowrap">' + btns(r.id) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    $('txMobile').innerHTML = rows.map(function (r) {
+      return '<div class="bg-white rounded-2xl p-4 border border-husk shadow-sm"><div class="flex justify-between items-center mb-2">' + badge(r.type) + '<span class="text-xs num text-roast">' + r.date + '</span></div>' +
+        '<p class="font-bold text-sm">' + r.reason + '</p><p class="text-xs text-roast mb-2">' + BRANCHES[r.branch] + '</p>' +
+        '<div class="flex gap-4 text-sm mb-3"><span>له: <b class="num text-pista">' + fmtN(r.le) + '</b></span><span>عليه: <b class="num text-brick">' + fmtN(r.aleh) + '</b></span></div>' + btns(r.id) + '</div>';
+    }).join('');
+  }
+
+  document.addEventListener('click', function (e) {
+    var d = e.target.closest('[data-del]'), ed = e.target.closest('[data-edit]');
+    if (d) {
+      if (confirm('حذف الحركة دي (تجريبياً)؟ هيتحدث الصافي والمخزون فوراً.')) {
+        txs = txs.filter(function (t) { return t.id !== +d.dataset.del; });
+        renderAll(); toast('تم حذف الحركة وتحديث الصافي');
+      }
+    }
+    if (ed) openEdit(+ed.dataset.edit);
+  });
+
+  function openEdit(id) {
+    var t = txs.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    editId = id;
+    $('eDate').value = t.date; $('eBranch').value = t.branch; $('eReason').value = t.reason;
+    $('eLe').value = t.le; $('eAleh').value = t.aleh; $('eQty').value = Math.abs(t.qty);
+    $('eQtyBox').classList.toggle('hidden', !t.item);
+    $('modal').classList.remove('hidden');
+  }
+  $('eCancel').addEventListener('click', function () { $('modal').classList.add('hidden'); });
+  $('eSave').addEventListener('click', function () {
+    var t = txs.filter(function (x) { return x.id === editId; })[0]; if (!t) return;
+    t.date = $('eDate').value || t.date; t.branch = parseInt($('eBranch').value, 10);
+    t.reason = $('eReason').value.trim() || t.reason;
+    t.le = Math.max(0, parseFloat($('eLe').value) || 0); t.aleh = Math.max(0, parseFloat($('eAleh').value) || 0);
+    if (t.item) { var q = Math.abs(parseFloat($('eQty').value) || 0); t.qty = t.qty < 0 ? -q : q; }
+    $('modal').classList.add('hidden');
+    renderAll(); toast('تم تعديل الحركة وتحديث الصافي');
+  });
+
+  $('resetBtn').addEventListener('click', function () { init(); renderAll(); toast('رجعت البيانات التجريبية الأصلية'); });
+
+  function renderAll() { renderStmt(); preview(); }
+
+  /* ---------- تشغيل ---------- */
+  init(); fillSelects();
+  $('fDate').value = '2026-11-30';
+  syncPrice(); setType('purchase'); renderAll();
+})();
+</script>
+</body>
+</html>
